@@ -340,7 +340,7 @@ function nana(scene,size){
   const TN=9,tail=Array.from({length:TN},(_,i)=>a.add(limb(.041+.0012*i,.041+.0012*i,i>=TN-2||i%3===1?'#7b6d74':'#b9afac',{seg:14,...ln,lw:.9}))),tp=Array.from({length:TN+1},()=>({p:V(),v:V()}));
   const fs=new Spring(0,45,8),sit=new Spring(1,80,12),hd=new Spring3(V(0,.5,0),260,17),earS=new Spring(0,150,9);let first=true;a.look=0;a.expr=null;
   a.reset=()=>{first=true};
-  a.update=dt=>{const m=a.mood;a.flip=fs.to(m==='roll'?PI+sin(a.t*3.4)*.4:0,dt);a.step(dt);const run=clamp(a.speed/1.2),air=a.lift>.03,crouch=({crouch:1,pat:.8,wiggle:1,sneak:.6,hide:1.4,eat:.5})[m]||0,shy=m==='hide'||m==='sulk'?1:0;
+  a.update=dt=>{const m=a.mood;a.flip=fs.to(m==='roll'?PI+sin(a.t*3.4)*.4:0,dt);a.step(dt);const run=clamp(a.speed/1.2),air=a.lift-(a.floor||0)>.03,crouch=({crouch:1,pat:.8,wiggle:1,sneak:.6,hide:1.4,eat:.5})[m]||0,shy=m==='hide'||m==='sulk'?1:0;
     const q=clamp(sit.to(run>.15||air||crouch||m==='roll'?0:1,dt),-.08,1.1);a.phase+=a.speed*dt*(a.speed>3?5.4:7.4);
     const ph=a.phase,bob=run*abs(sin(ph))*.075,wig=m==='pat'?sin(a.t*12)*.026:m==='wiggle'?sin(a.t*17)*.05:m==='hide'?sin(a.t*45)*.006:0,rump=m==='wiggle'?.07:m==='pat'?.03+.05*(a.level||0):0,br=sin(a.t*2.6)*.005;
     const hip=V(wig,mix(.19-crouch*.035,.125,q)+bob+rump,mix(-.145,-.075,q)),chest=V(-wig*.4,mix(.2-crouch*.045,.245,q)+br+run*abs(sin(ph+.9))*.075,mix(.115,.035,q)),mid=hip.clone().add(chest).multiplyScalar(.5);
@@ -478,7 +478,8 @@ function Stage3D(cv,tags,o={}){
 Object.assign(Stage3D,{box,heart,fish,kill});root.Stage3D=Stage3D;
 })(typeof window!=='undefined'?window:globalThis);
 </script>
-<script>// 나나 잡기: 화면과 무관한 게임 규칙. 밸런스 숫자는 모두 CFG에 있음
+<script>// v9: 우다다 한 번에 넘을 수 있는 벽 수(hop) 추가. 기본 1은 이전 규칙(규칙.js)과 같음
+// 나나 잡기: 화면과 무관한 게임 규칙. 밸런스 숫자는 모두 CFG에 있음
 (function(root){
 const CFG={
   N:6,          // 판 크기(가로=세로)
@@ -486,6 +487,7 @@ const CFG={
   step:2,       // 나나가 힘을 안 쓰고 한 턴에 갈 수 있는 칸 수
   power:3,      // 나나가 모을 수 있는 힘. 한 턴 쉴 때마다 1씩 모이고, step보다 멀리 가거나 뛰어넘을 때 쓴다
   jump:3,       // 블록 한 칸을 뛰어넘는 데 드는 힘
+  hop:1,        // 우다다 한 번에 뛰어넘을 수 있는 블록 칸 수. 0이면 못 넘음
   treatFirst:6,treatGap:6,treatStay:8, // 가자미트릿: 처음 나오는 턴, 없어진 뒤 다시 나올 때까지, 놓여 있는 턴
   life:[0,10,8,7,6], // 칸 수별로 블록이 남아 있는 턴: 1칸 10, 2칸 8, 3칸 7, 4칸 6
   lifeAdd:0,    // 모든 블록의 남는 턴에 더할 값
@@ -521,11 +523,14 @@ function NanaCatch(opt={},rand=Math.random){
   g.value=(b,h,c)=>{const dh=arrive(b,h,1),dc=arrive(b,c,cfg.step);let a=0;for(let i=0;i<M;i++)if(Math.ceil(dc[i]/cfg.step)<dh[i])a++;return a+3*Math.min(6,dh[c])-(dh[c]<=1?200:dh[c]<=2?(cfg.pets-g.pet<=1?200:40):0)};
   // 이동 횟수 k개로 갈 수 있는 칸 → 가는 길 [{to,jump}]. 걷기 1개, 블록 한 칸 뛰어넘기 cfg.jump개(바로 너머가 빈칸이어야 함)
   const DIR=[[1,0],[-1,0],[0,1],[0,-1]];
-  function reach(b,h,c,k){const d=new Map([[c,{u:0,path:[]}]]),q=Array.from({length:k+1},()=>[]);q[0].push(c);
-    for(let u=0;u<=k;u++)for(const n of q[u]){const me=d.get(n);if(me.u!==u)continue;
-      for(const[a,e]of DIR){let x=n%N+a,y=Math.floor(n/N)+e,w=1;if(x<0||y<0||x>=N||y>=N)continue;
-        if(b[y*N+x]){x+=a;y+=e;w=cfg.jump;if(x<0||y<0||x>=N||y>=N||b[y*N+x])continue}
-        const m=y*N+x;if(m===h||u+w>k||(d.has(m)&&d.get(m).u<=u+w))continue;d.set(m,{u:u+w,path:[...me.path,{to:m,jump:w>1}]});q[u+w].push(m)}}
+  // 힘 cfg.jump개로 한 번 뛰기 시작하면 그 턴에 블록을 모두 cfg.hop칸까지 넘는다(붙어 있어도, 떨어져 있어도)
+  function reach(b,h,c,k){const H=cfg.hop,W=H+1,d=new Map([[c,{u:0,path:[]}]]),low=new Map([[c*W,0]]),q=Array.from({length:k+1},()=>[]);q[0].push({n:c,p:0,path:[]});
+    for(let u=0;u<=k;u++)for(const s of q[u]){if(low.get(s.n*W+s.p)!==u)continue;
+      for(const[a,e]of DIR){let x=s.n%N+a,y=Math.floor(s.n/N)+e,over=0;const inn=()=>x>=0&&y>=0&&x<N&&y<N;
+        while(inn()&&b[y*N+x]){over++;x+=a;y+=e}
+        if(!inn()||s.p+over>H)continue;
+        const m=y*N+x,w=!over?1:s.p?0:cfg.jump,p=s.p+over,key=m*W+p;if(m===h||u+w>k||(low.has(key)&&low.get(key)<=u+w))continue;
+        const path=[...s.path,{to:m,jump:over>0,over}];low.set(key,u+w);if(!d.has(m)||d.get(m).u>u+w)d.set(m,{u:u+w,path});q[u+w].push({n:m,p,path})}}
     d.delete(c);return d}
   g.catReach=()=>g.skip?new Map():reach(g.map(),g.h,g.c,Math.max(cfg.step,g.power));
   g.catMoves=()=>[...g.catReach().keys()];
@@ -668,7 +673,7 @@ function guide(){
   if(g.cfg.limit-g.turn<5)return say(`${g.cfg.limit-g.turn+1}턴 남았어요!`,1);
   if(mode==='block')return say('블록을 놓을 곳을 골라요');
   if(!g.piece)return say('블록을 보관했어요. 다가가거나 기다려요');
-  if(!g.canRest())return say('나나가 힘을 다 모았어요! 우다다나 뛰어넘기를 조심해요',1);
+  if(!g.canRest())return say('나나가 힘을 다 모았어요! '+(g.cfg.hop?'우다다나 뛰어넘기를 조심해요':'우다다를 조심해요'),1);
   if(g.room()<=4)return say('나나가 갇혔어요! 힘을 다 모으기 전에 다가가요');
   if(g.treat&&g.treat.left===g.cfg.treatStay)return say('가자미트릿이 나왔어요! 먼저 주우면 나나가 한 턴 멈춰요');
   say(g.turn===1?'다가갈까요, 길을 막을까요?':'내 차례');
@@ -714,14 +719,14 @@ async function after(){ // 내 행동 뒤: 나나 차례
   if(Math.hypot(S.u.to.x-cx(me.h),S.u.to.z-cz(me.h))>.01){await slide(S.u,[me.h],'run',480);facing(S.u,S.n)}else if(me.last==='put'){await pause(520)}
   if(g!==me)return;if(me.petted){await patNow(me);if(g!==me)return;S.cat='깜짝!';S.n.mood='scared';S.n.squash.v=8;act(300,k=>S.n.lift=k<1?Math.sin(k*Math.PI)*.3:0);say('나나가 깜짝 놀라 힘이 가득 찼어요',1);await pause(500);if(g!==me)return;S.cat='나나 차례';S.n.mood='idle'}
   const stuck=!me.catMoves().length,had=!me.canRest(),lured=me.skip;if(stuck){if(M||lured)draw();S.cat=lured?'킁킁':'갇혔어요';if(lured)SND.pick();say(lured?'나나가 트릿 냄새에 홀려 한 턴 멈춰요':'나나가 갇혀서 못 움직여요')}
-  let to;if(M&&!stuck){cur=null;say(me.canRest()?(me.power>me.cfg.step?'보라색은 모은 힘을 써요':'도망가거나, 쉬어서 힘을 모아요'):'우다다로 달리거나 벽을 뛰어넘어요');to=await new Promise(r=>{catPick=r;draw()});if(g!==me)return;draw()}else await pause(stuck?800:420);
+  let to;if(M&&!stuck){cur=null;say(me.canRest()?(me.power>me.cfg.step?'보라색은 모은 힘을 써요':'도망가거나, 쉬어서 힘을 모아요'):me.cfg.hop?'우다다로 달리거나 벽을 뛰어넘어요':'힘이 가득! 우다다로 달려요');to=await new Promise(r=>{catPick=r;draw()});if(g!==me)return;draw()}else await pause(stuck?800:420);
   if(g!==me)return;
   const r=me.catTurn(to);
   const zoom3=r.used>=me.cfg.power&&!r.path.some(p=>p.jump);if(zoom3){S.cat='우다다!';SND.dash();say('우다다다다!',1)}
   if(r.path.length){
-    const legs=[];for(const p of r.path)p.jump||!legs.length||legs[legs.length-1].jump?legs.push({jump:p.jump,c:[p.to]}):legs[legs.length-1].c.push(p.to);
+    const legs=[];for(const p of r.path)p.jump||!legs.length||legs[legs.length-1].jump?legs.push({jump:p.jump,over:p.over,c:[p.to]}):legs[legs.length-1].c.push(p.to);
     if(zoom3||r.path.some(p=>p.jump)){S.n.mood='crouch';S.n.squash.v=-5;const q=at3(r.path[0].to);S.n.face=Math.atan2(q.x-S.n.pos.x,q.z-S.n.pos.z);await pause(380);if(g!==me)return;zoom=.8}
-    for(const l of legs){if(l.jump){S.cat='폴짝!';SND.dash();say('나나가 블록을 뛰어넘었어요!',1);S.n.squash.v=6}await slide(S.n,l.c,'run',l.jump?620:zoom3?600:l.c.length>1?640:440,{up:l.jump?1.05:0,dash:l.jump||zoom3});if(g!==me)return;if(l.jump||zoom3){S.n.squash.v=-6;for(let i=0;i<5;i++)st.puff(S.n.pos.x,S.n.pos.z,1)}}
+    for(const l of legs){if(l.jump){S.cat='폴짝!';SND.dash();say(l.over>1?`나나가 블록 ${l.over}칸을 한 번에 넘었어요!`:'나나가 블록을 뛰어넘었어요!',1);S.n.squash.v=6}await slide(S.n,l.c,'run',l.jump?480+140*l.over:zoom3?600:l.c.length>1?640:440,{up:l.jump?.85+.2*l.over:0,dash:l.jump||zoom3});if(g!==me)return;if(l.jump||zoom3){S.n.squash.v=-6;for(let i=0;i<5;i++)st.puff(S.n.pos.x,S.n.pos.z,1)}}
     zoom=1;facing(S.n,S.u)}
   else{if(!had&&!lured){S.cat='힘 모으는 중';say('나나가 쉬면서 힘을 모아요')}S.n.squash.v=-2;await pause(620)}
   if(g!==me)return;S.cat='';
@@ -776,15 +781,15 @@ const LOGO=(()=>{
 })();
 // ── 첫 화면과 끝 화면
 const panel=(k,h,top='')=>{shown=k;$('over').innerHTML=`<div class="card${top?' t':''}">${top}<div id="view"></div><div class="sheet">${h}</div></div>`;$('over').classList.add('on');document.body.classList.add('over');$('over').scrollTop=0;$('go').onclick=()=>start()};
-const SETS=[['N','판 크기',5,9],['limit','턴 제한',10,80],['step','나나 기본 이동 칸',1,3],['pets','이기는 쓰다듬기 횟수',1,6],['startle','쓰다듬으면 나나가 얻는 힘',0,3],['noise','나나의 실수',0,10],['treatGap','트릿이 다시 나오는 턴',1,30],['lifeAdd','블록 남는 턴 더하기',-2,5],['freeze','블록 놓은 뒤 못 움직이는 턴',0,3]];
+const SETS=[['N','판 크기',5,9],['limit','턴 제한',10,80],['step','나나 기본 이동 칸',1,3],['hop','우다다로 넘는 벽 수',0,3],['pets','이기는 쓰다듬기 횟수',1,6],['startle','쓰다듬으면 나나가 얻는 힘',0,3],['noise','나나의 실수',0,10],['treatGap','트릿이 다시 나오는 턴',1,30],['lifeAdd','블록 남는 턴 더하기',-2,5],['freeze','블록 놓은 뒤 못 움직이는 턴',0,3]];
 const def=k=>NanaCatch.CFG[k];
 const tuned=()=>SETS.some(([k])=>OPT[k]!==undefined&&OPT[k]!==def(k));
 function title(){
   busy=true;catPick=null;M=null;document.body.classList.remove('duo');st.sky('#dff1fb');g=NanaCatch();g.treat=null;g.blocks=[{cells:[0,1],life:9,k:'two',id:-1},{cells:[3,4,5],life:9,k:'three',id:-2}];base();clearBlocks();reset();draw();S.t0=st.clock;S.u.place(-.5,.4,1.4);S.n.place(1.7,.4,.7);
   panel('title',`<p class="lead">쓰다듬고 싶은데… 또 도망갔어!</p><p><b id="tl"></b>턴 안에 나나를 ${NanaCatch.CFG.pets}번 쓰다듬으면 성공이에요</p>
-  <details><summary>놀이 방법</summary><ul><li><b>언니</b>는 한 턴에 하나만 해요. 한 칸 다가가거나, 블록으로 길을 막아요. 블록은 적힌 턴이 지나면 사라지고, 하나는 보관할 수 있어요.</li><li><b>나나</b>는 ${NanaCatch.CFG.step}칸까지 도망가거나, 쉬면서 힘을 1씩 모아요. <b>힘 ${NanaCatch.CFG.power}개면 우다다</b>로 3칸 달리거나 블록 한 칸을 뛰어넘어요.</li><li><b>가자미트릿</b>: 나나가 먹으면 힘이 가득 차고, 언니가 주우면 나나가 한 턴 멈춰요.</li><li>이동해서 나나 <b>바로 옆</b>에 붙으면 한 번 쓰다듬어요. <b>${NanaCatch.CFG.pets}번이면 승리!</b> 대신 나나가 놀라 힘이 가득 차요. 길을 다 막아 가두면 바로 잡을 수 있어요.</li></ul><p>둘이 하면 역할을 바꿔 두 판을 하고, 더 적은 턴에 성공한 사람이 이겨요.</p><p class="pcOnly">방향키 이동 / 스페이스바 블록 고르기 / R 돌리기 / F 뒤집기 / Enter 놓기 / W 기다리기 / C 보관<br>나나 차례: 방향키로 고르고 Enter / W 쉬기</p></details>
+  <details><summary>놀이 방법</summary><ul><li><b>언니</b>는 한 턴에 하나만 해요. 한 칸 다가가거나, 블록으로 길을 막아요. 블록은 적힌 턴이 지나면 사라지고, 하나는 보관할 수 있어요.</li><li><b>나나</b>는 ${NanaCatch.CFG.step}칸까지 도망가거나, 쉬면서 힘을 1씩 모아요. <b>힘 ${NanaCatch.CFG.power}개면 우다다</b>로 3칸 달리거나 블록 ${NanaCatch.CFG.hop}칸을 뛰어넘어요.</li><li><b>가자미트릿</b>: 나나가 먹으면 힘이 가득 차고, 언니가 주우면 나나가 한 턴 멈춰요.</li><li>이동해서 나나 <b>바로 옆</b>에 붙으면 한 번 쓰다듬어요. <b>${NanaCatch.CFG.pets}번이면 승리!</b> 대신 나나가 놀라 힘이 가득 차요. 길을 다 막아 가두면 바로 잡을 수 있어요.</li></ul><p>둘이 하면 역할을 바꿔 두 판을 하고, 더 적은 턴에 성공한 사람이 이겨요.</p><p class="pcOnly">방향키 이동 / 스페이스바 블록 고르기 / R 돌리기 / F 뒤집기 / Enter 놓기 / W 기다리기 / C 보관<br>나나 차례: 방향키로 고르고 Enter / W 쉬기</p></details>
   <p id="bst"></p><button class="go" id="go">혼자 하기</button><button class="go" id="go2">둘이 하기</button>
-  <details><summary>테스트 설정</summary><div class="set">${SETS.map(([k,n])=>`<span>${n}</span><button data-k="${k}" data-d="-1" aria-label="${n} 줄이기">-</button><output id="s_${k}"></output><button data-k="${k}" data-d="1" aria-label="${n} 늘리기">+</button>`).join('')}</div><p>설정을 바꾼 판은 최고 기록에 남지 않아요.</p></details>`,`<div class="logo">${LOGO}</div>`);
+  <details><summary>게임 설정</summary><div class="set">${SETS.map(([k,n])=>`<span>${n}</span><button data-k="${k}" data-d="-1" aria-label="${n} 줄이기">-</button><output id="s_${k}"></output><button data-k="${k}" data-d="1" aria-label="${n} 늘리기">+</button>`).join('')}</div><p>설정을 바꾼 판은 최고 기록에 남지 않아요.</p></details>`,`<div class="logo">${LOGO}</div>`);
   $('go2').onclick=()=>{M={round:1,res:[]};start()};
   const show=()=>SETS.forEach(([k])=>$('s_'+k).textContent=OPT[k]??def(k));
   const seg=()=>{$('tl').textContent=OPT.limit??def('limit');const b=store.get();$('bst').textContent=b?`최고 기록 ${b}턴`:'';show()};seg();
@@ -837,6 +842,6 @@ let last=0;function loop(t){st.watch(t-last);tick(Math.min(.05,(t-last)/1000||0)
 g=NanaCatch();title();requestAnimationFrame(loop);
 </script>
 <script>if(location.hostname==='wongpd.github.io'){window.goatcounter={path:'nana-come-here'};const s=document.createElement('script');s.async=true;s.dataset.goatcounter='https://nana-world.goatcounter.com/count';s.src='https://gc.zgo.at/count.js';document.head.append(s)}</script>
-<style>#toList{position:fixed;z-index:9;left:calc(12px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));display:none;background:#fff;color:#4a4048;text-decoration:none;font-size:15px;font-weight:700;padding:9px 14px;border-radius:12px}body.over:not([data-mode=play]):not([data-mode=pause]) #toList{display:block}#toList:focus-visible{outline:3px solid #c2506a;outline-offset:2px}details:has(.set){display:none}@media(orientation:portrait){.card.t .logo{margin-top:40px}}</style><a id="toList" href="index.html">게임 목록</a>
+<style>#toList{position:fixed;z-index:9;left:calc(12px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));display:none;background:#fff;color:#4a4048;text-decoration:none;font-size:15px;font-weight:700;padding:9px 14px;border-radius:12px}body.over:not([data-mode=play]):not([data-mode=pause]) #toList{display:block}#toList:focus-visible{outline:3px solid #c2506a;outline-offset:2px}@media(orientation:portrait){.card.t .logo{margin-top:40px}}</style><a id="toList" href="index.html">게임 목록</a>
 </body>
 </html>
