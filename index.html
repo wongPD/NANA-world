@@ -52,5 +52,6 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:26px;position:relative}
 function best(){for(const e of document.querySelectorAll('.best')){let v=0;try{v=+localStorage.getItem(e.dataset.key)||0}catch(_){}const s=Math.floor(v);e.textContent=!v?'':e.dataset.unit==='win'?'컴퓨터를 이긴 횟수 '+s+'번':'내 최고 기록 '+(e.dataset.unit==='turn'?s+'턴':(s>=60?Math.floor(s/60)+'분 ':'')+s%60+'초')}}
 best();addEventListener('pageshow',best);
 </script>
+<script>if(location.hostname==='wongpd.github.io'){window.goatcounter={path:'game-list'};const s=document.createElement('script');s.async=true;s.dataset.goatcounter='https://nana-world.goatcounter.com/count';s.src='https://gc.zgo.at/count.js';document.head.append(s)}</script>
 </body>
 </html>
