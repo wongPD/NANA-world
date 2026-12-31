@@ -53,12 +53,13 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:26px;position:relative}
 <script>
 function best(){for(const e of document.querySelectorAll('.best')){let v=0;try{v=+localStorage.getItem(e.dataset.key)||0}catch(_){}const s=Math.floor(v);e.textContent=!v?'':e.dataset.unit==='win'?'컴퓨터를 이긴 횟수 '+s+'번':'내 최고 기록 '+(e.dataset.unit==='turn'?s+'턴':(s>=60?Math.floor(s/60)+'분 ':'')+s%60+'초')}}
 best();addEventListener('pageshow',best);
-// 방문자 수: 게임 목록에 들어온 사람 수(GoatCounter). 한 시간마다 새 숫자를 받고, 못 받으면 칸을 숨긴다
-(async()=>{if(location.hostname!=='wongpd.github.io')return;
-  const now=Date.now(),day=new Date(now+9*36e5).toISOString().slice(0,10),h=Math.floor(now/36e5);
-  const get=async(p,q)=>{const r=await fetch(`https://nana-world.goatcounter.com/counter/${p}.json?${q}h=${h}`);if(r.status===404)return null;if(!r.ok)throw 0;return(await r.json()).count};
-  try{let p='%2Fgame-list',all=await get(p,'');if(all===null){p='game-list';all=await get(p,'')}
-    const d=all===null?null:await get(p,`start=${day}&end=${day}&`);document.getElementById('vDay').textContent=d??0;document.getElementById('vAll').textContent=all??0;document.getElementById('visit').hidden=false}catch(e){}})();
+// 방문자 수(Abacus): 한 기기를 오늘은 하루 한 번, 누적은 처음 한 번만 센다. 이미 센 기기는 숫자만 읽는다. 못 받으면 칸을 숨긴다
+if(location.hostname==='wongpd.github.io')(async()=>{
+  const day=new Date(Date.now()+9*36e5).toISOString().slice(0,10),$=i=>document.getElementById(i);
+  const count=async(key,mark,val)=>{let seen=true;try{seen=localStorage.getItem(mark)===val}catch(e){}
+    const r=await fetch(`https://abacus.jasoncameron.dev/${seen?'get':'hit'}/wongpd.github.io/${key}`,{cache:'no-store'});if(r.status===404)return 0;if(!r.ok)throw 0;
+    const v=(await r.json()).value;if(!seen)try{localStorage.setItem(mark,val)}catch(e){}return v};
+  try{const[d,a]=await Promise.all([count('day-'+day,'nana-visit-day',day),count('nana-all','nana-visit-all','1')]);$('vDay').textContent=d.toLocaleString();$('vAll').textContent=a.toLocaleString();$('visit').hidden=false}catch(e){}})();
 </script>
 <script>if(location.hostname==='wongpd.github.io'){window.goatcounter={path:'game-list'};const s=document.createElement('script');s.async=true;s.dataset.goatcounter='https://nana-world.goatcounter.com/count';s.src='https://gc.zgo.at/count.js';document.head.append(s)}</script>
 </body>
