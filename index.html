@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="description" content="고양이 나나와 노는 작은 게임들. 설치 없이 바로 시작해요.">
+<meta property="og:title" content="나나네 게임방"><meta property="og:description" content="고양이 나나와 노는 작은 게임들. 설치 없이 바로 시작해요.">
+<title>나나네 게임방</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#ffe3e8;color:#4a4048;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;-webkit-tap-highlight-color:transparent}
+main{max-width:1080px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header{position:relative;min-height:132px;display:flex;flex-direction:column;justify-content:center;padding-right:170px}
+h1{margin:0;font-size:clamp(30px,8.4vw,54px);font-weight:900;line-height:1.15}
+header p{margin:8px 0 0;font-size:clamp(16px,2.2vw,19px);line-height:1.5}
+#nana{position:absolute;right:4px;bottom:-30px;width:168px;height:auto;pointer-events:none}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:26px;position:relative}
+.game{display:flex;flex-direction:column;background:#fffaf5;border-radius:22px;overflow:hidden}
+.art{position:relative;display:block;aspect-ratio:10/7;background-size:cover;background-position:center}
+.art svg{position:absolute;left:50%;transform:translateX(-50%);display:block}
+#g1 .art svg{top:5%;width:82%}#g2 .art svg{top:2%;width:50%}
+.txt{padding:16px 20px 20px;display:flex;flex-direction:column;flex:1}
+.txt p{margin:0;font-size:17px;line-height:1.6}.txt .how{margin-top:6px;font-size:15px;color:#6a5e67}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:auto;padding-top:16px}
+.best{font-size:15px;font-weight:700;color:#b04c38}
+.go{margin-left:auto;background:#4a4048;color:#fff;text-decoration:none;font-size:19px;font-weight:700;padding:13px 34px;border-radius:14px;white-space:nowrap}
+.go:hover{background:#322a31}.go:active{transform:translateY(1px)}a:focus-visible{outline:3px solid #c2506a;outline-offset:3px}
+.note{margin:26px 4px 0;font-size:15px;line-height:1.6}
+@media(min-width:820px){ul{grid-template-columns:1fr 1fr}header{min-height:168px}#nana{width:214px;right:26px;bottom:-34px}}
+@media(max-width:360px){header{padding-right:130px}#nana{width:132px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>나나네 게임방</h1><p>고양이 나나랑 놀 게임을 골라요</p><img id="nana" src="img/nana.png" alt="" width="480" height="400"></header>
+<ul>
+<li class="game" id="g1"><a class="art" href="nana-comes.html" style="background-image:url(img/nana-comes.jpg)" tabindex="-1"><svg viewBox="15 -28 820 212" role="img" aria-label="나나가 온다!"><g font-family="Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif" font-weight="900" font-size="124" text-anchor="middle" stroke-linejoin="round"><path transform="translate(95 152) rotate(-7)" d="M-54 -96L-47 -146L-8 -112ZM54 -96L47 -146L8 -112Z" fill="#fff" stroke="#fff" stroke-width="34" stroke-linejoin="round"></path><path transform="translate(232 142) rotate(5)" d="M-54 -96L-47 -146L-8 -112ZM54 -96L47 -146L8 -112Z" fill="#fff" stroke="#fff" stroke-width="34" stroke-linejoin="round"></path><text x="95" y="150" transform="rotate(-7 95 100)" fill="#fff" stroke="#fff" stroke-width="36">나</text><text x="232" y="140" transform="rotate(5 232 90)" fill="#fff" stroke="#fff" stroke-width="36">나</text><text x="365" y="152" transform="rotate(-3 365 102)" fill="#fff" stroke="#fff" stroke-width="36">가</text><text x="530" y="142" transform="rotate(-5 530 92)" fill="#fff" stroke="#fff" stroke-width="36">온</text><text x="668" y="152" transform="rotate(5 668 102)" fill="#fff" stroke="#fff" stroke-width="36">다</text><path d="M768 40L795 34L786 104L774 105Z" fill="#fff" stroke="#fff" stroke-width="36" stroke-linejoin="round"></path><g fill="#fff" stroke="#fff" stroke-width="22"><ellipse cx="780" cy="150" rx="15" ry="12"></ellipse><circle cx="760" cy="134" r="5.5"></circle><circle cx="773" cy="126" r="6"></circle><circle cx="788" cy="126" r="6"></circle><circle cx="801" cy="135" r="5.5"></circle></g><g transform="translate(95 152) rotate(-7)"><path d="M-54 -96L-47 -146L-8 -112ZM54 -96L47 -146L8 -112Z" fill="#756a6b" stroke="#756a6b" stroke-width="14" stroke-linejoin="round"></path><path d="M-43 -107L-41 -129L-24 -114ZM43 -107L41 -129L24 -114Z" fill="#f0b9ac" stroke="#f0b9ac" stroke-width="6" stroke-linejoin="round"></path></g><g transform="translate(232 142) rotate(5)"><path d="M-54 -96L-47 -146L-8 -112ZM54 -96L47 -146L8 -112Z" fill="#756a6b" stroke="#756a6b" stroke-width="14" stroke-linejoin="round"></path><path d="M-43 -107L-41 -129L-24 -114ZM43 -107L41 -129L24 -114Z" fill="#f0b9ac" stroke="#f0b9ac" stroke-width="6" stroke-linejoin="round"></path></g><text x="95" y="150" transform="rotate(-7 95 100)" fill="#756a6b" stroke="#756a6b" stroke-width="13">나</text><text x="232" y="140" transform="rotate(5 232 90)" fill="#756a6b" stroke="#756a6b" stroke-width="13">나</text><text x="365" y="152" transform="rotate(-3 365 102)" fill="#756a6b" stroke="#756a6b" stroke-width="13">가</text><text x="530" y="142" transform="rotate(-5 530 92)" fill="#e0705f" stroke="#e0705f" stroke-width="13">온</text><text x="668" y="152" transform="rotate(5 668 102)" fill="#e0705f" stroke="#e0705f" stroke-width="13">다</text><path d="M768 40L795 34L786 104L774 105Z" fill="#e0705f" stroke="#e0705f" stroke-width="13" stroke-linejoin="round"></path><g fill="#e0705f" stroke="#e0705f" stroke-width="1"><ellipse cx="780" cy="150" rx="15" ry="12"></ellipse><circle cx="760" cy="134" r="5.5"></circle><circle cx="773" cy="126" r="6"></circle><circle cx="788" cy="126" r="6"></circle><circle cx="801" cy="135" r="5.5"></circle></g></g></svg></a>
+<div class="txt"><p>사냥놀이에 신난 나나를 피해 가구 뒤로 숨어요. 오래 버틸수록 나나가 빨라져요.</p><p class="how">혼자, 직접 움직이는 숨바꼭질</p>
+<div class="foot"><span class="best" data-key="nana-3d-best" data-unit="sec"></span><a class="go" href="nana-comes.html" aria-label="나나가 온다! 시작">시작</a></div></div></li>
+<li class="game" id="g2"><a class="art" href="nana-come-here.html" style="background-image:url(img/nana-come-here.jpg)" tabindex="-1"><svg viewBox="24 -28 612 356" role="img" aria-label="나나야 이리와!"><g font-family="Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif" font-weight="900" font-size="124" text-anchor="middle" stroke-linejoin="round"><g transform="translate(118 152) rotate(-7)"><path d="M-54 -96L-47 -146L-8 -112ZM54 -96L47 -146L8 -112Z" fill="#fff" stroke="#fff" stroke-width="34" stroke-linejoin="round"></path></g><g transform="translate(256 142) rotate(5)"><path d="M-54 -96L-47 -146L-8 -112ZM54 -96L47 -146L8 -112Z" fill="#fff" stroke="#fff" stroke-width="34" stroke-linejoin="round"></path></g><text x="118" y="150" transform="rotate(-7 118 100)" fill="#fff" stroke="#fff" stroke-width="36">나</text><text x="256" y="140" transform="rotate(5 256 90)" fill="#fff" stroke="#fff" stroke-width="36">나</text><text x="392" y="150" transform="rotate(-3 392 100)" fill="#fff" stroke="#fff" stroke-width="36">야</text><text x="232" y="292" transform="rotate(-6 232 242)" fill="#fff" stroke="#fff" stroke-width="36">이</text><text x="352" y="284" transform="rotate(4 352 234)" fill="#fff" stroke="#fff" stroke-width="36">리</text><text x="486" y="292" transform="rotate(-3 486 242)" fill="#fff" stroke="#fff" stroke-width="36">와</text><path d="M572 184L600 178L590 246L578 247Z" fill="#fff" stroke="#fff" stroke-width="36" stroke-linejoin="round"></path><path transform="translate(584 266) scale(1.15)" d="M0 8C-4 -6 -22 -5 -20 9C-18 20 -7 26 0 34C7 26 18 20 20 9C22 -5 4 -6 0 8Z" fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round"></path><g transform="translate(118 152) rotate(-7)"><path d="M-54 -96L-47 -146L-8 -112ZM54 -96L47 -146L8 -112Z" fill="#756a6b" stroke="#756a6b" stroke-width="14" stroke-linejoin="round"></path><path d="M-43 -107L-41 -129L-24 -114ZM43 -107L41 -129L24 -114Z" fill="#f0b9ac" stroke="#f0b9ac" stroke-width="6" stroke-linejoin="round"></path></g><g transform="translate(256 142) rotate(5)"><path d="M-54 -96L-47 -146L-8 -112ZM54 -96L47 -146L8 -112Z" fill="#756a6b" stroke="#756a6b" stroke-width="14" stroke-linejoin="round"></path><path d="M-43 -107L-41 -129L-24 -114ZM43 -107L41 -129L24 -114Z" fill="#f0b9ac" stroke="#f0b9ac" stroke-width="6" stroke-linejoin="round"></path></g><text x="118" y="150" transform="rotate(-7 118 100)" fill="#756a6b" stroke="#756a6b" stroke-width="13">나</text><text x="256" y="140" transform="rotate(5 256 90)" fill="#756a6b" stroke="#756a6b" stroke-width="13">나</text><text x="392" y="150" transform="rotate(-3 392 100)" fill="#756a6b" stroke="#756a6b" stroke-width="13">야</text><text x="232" y="292" transform="rotate(-6 232 242)" fill="#e0705f" stroke="#e0705f" stroke-width="13">이</text><text x="352" y="284" transform="rotate(4 352 234)" fill="#e0705f" stroke="#e0705f" stroke-width="13">리</text><text x="486" y="292" transform="rotate(-3 486 242)" fill="#e0705f" stroke="#e0705f" stroke-width="13">와</text><path d="M572 184L600 178L590 246L578 247Z" fill="#e0705f" stroke="#e0705f" stroke-width="13" stroke-linejoin="round"></path><path transform="translate(584 266) scale(1.15)" d="M0 8C-4 -6 -22 -5 -20 9C-18 20 -7 26 0 34C7 26 18 20 20 9C22 -5 4 -6 0 8Z" fill="#e8516a" stroke="#e8516a" stroke-width="2" stroke-linejoin="round"></path></g></svg></a>
+<div class="txt"><p>요리조리 도망가는 나나의 길을 막고 다가가요. 25턴 안에 3번 쓰다듬으면 성공!</p><p class="how">혼자 또는 한 기기에서 둘이, 번갈아 두는 보드게임</p>
+<div class="foot"><span class="best" data-key="nana-catch3d-best1" data-unit="turn"></span><a class="go" href="nana-come-here.html" aria-label="나나야 이리와! 시작">시작</a></div></div></li>
+</ul>
+<p class="note">핸드폰과 컴퓨터에서 설치 없이 할 수 있어요. 최고 기록은 지금 쓰는 기기에만 저장돼요.</p>
+</main>
+<script>
+function best(){for(const e of document.querySelectorAll('.best')){let v=0;try{v=+localStorage.getItem(e.dataset.key)||0}catch(_){}const s=Math.floor(v);e.textContent=!v?'':'내 최고 기록 '+(e.dataset.unit==='turn'?s+'턴':(s>=60?Math.floor(s/60)+'분 ':'')+s%60+'초')}}
+best();addEventListener('pageshow',best);
+</script>
+</body>
+</html>
