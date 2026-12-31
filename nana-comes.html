@@ -359,7 +359,7 @@ function nana(scene,size){
   const TN=9,tail=Array.from({length:TN},(_,i)=>a.add(limb(.041+.0012*i,.041+.0012*i,i>=TN-2||i%3===1?'#7b6d74':'#b9afac',{seg:14,...ln,lw:.9}))),tp=Array.from({length:TN+1},()=>({p:V(),v:V()}));
   const fs=new Spring(0,45,8),sit=new Spring(1,80,12),hd=new Spring3(V(0,.5,0),260,17),earS=new Spring(0,150,9);let first=true;a.look=0;a.expr=null;
   a.reset=()=>{first=true};
-  a.update=dt=>{const m=a.mood;a.flip=fs.to(m==='roll'?PI+sin(a.t*3.4)*.4:0,dt);a.step(dt);const run=clamp(a.speed/1.2),air=a.lift>.03,crouch=({crouch:1,pat:.8,wiggle:1,sneak:.6,hide:1.4,eat:.5})[m]||0,shy=m==='hide'||m==='sulk'?1:0;
+  a.update=dt=>{const m=a.mood;a.flip=fs.to(m==='roll'?PI+sin(a.t*3.4)*.4:0,dt);a.step(dt);const run=clamp(a.speed/1.2),air=a.lift-(a.floor||0)>.03,crouch=({crouch:1,pat:.8,wiggle:1,sneak:.6,hide:1.4,eat:.5})[m]||0,shy=m==='hide'||m==='sulk'?1:0;
     const q=clamp(sit.to(run>.15||air||crouch||m==='roll'?0:1,dt),-.08,1.1);a.phase+=a.speed*dt*(a.speed>3?5.4:7.4);
     const ph=a.phase,bob=run*abs(sin(ph))*.075,wig=m==='pat'?sin(a.t*12)*.026:m==='wiggle'?sin(a.t*17)*.05:m==='hide'?sin(a.t*45)*.006:0,rump=m==='wiggle'?.07:m==='pat'?.03+.05*(a.level||0):0,br=sin(a.t*2.6)*.005;
     const hip=V(wig,mix(.19-crouch*.035,.125,q)+bob+rump,mix(-.145,-.075,q)),chest=V(-wig*.4,mix(.2-crouch*.045,.245,q)+br+run*abs(sin(ph+.9))*.075,mix(.115,.035,q)),mid=hip.clone().add(chest).multiplyScalar(.5);
@@ -497,7 +497,8 @@ function Stage3D(cv,tags,o={}){
 Object.assign(Stage3D,{box,heart,fish,kill});root.Stage3D=Stage3D;
 })(typeof window!=='undefined'?window:globalThis);
 </script>
-<script>// 나나의 사냥놀이: 화면과 무관한 게임 규칙. const g=NanaGame(); g.step(초, 입력)
+<script>// v9: 한곳에 머물기 판정 보강, 1분 30초부터 가구 위로 올라가 덮치기 (이전 규칙은 게임로직.js)
+// 나나의 사냥놀이: 화면과 무관한 게임 규칙. const g=NanaGame(); g.step(초, 입력)
 (function(root){
 const {hypot,atan2,cos,sin,PI,max,min,abs,floor}=Math;
 const CFG={W:1200,H:720,top:150,bottom:700,left:30,right:1170,
@@ -507,7 +508,9 @@ const CFG={W:1200,H:720,top:150,bottom:700,left:30,right:1170,
   wiggleAt:128,wiggle0:.95,wiggleMin:.5,leap:.42,leapMax:205,catchR:50,
   // 덮치기: 1분마다 준비를 시작하는 거리, 뛰는 거리가 늘고 뛰는 시간은 짧아짐(leapCut을 곱함)
   minWiggleAt:22,topWiggleAt:216,minLeap:45,topLeap:385,leapCut:.8,leapMin:.17,
-  patTime:5,patNeed:20,campTime:8,campR:75,
+  patTime:5,patNeed:20,campTime:8,campR:160,campFollow:.12,campDrop:2, // 한곳: 최근 머문 자리(천천히 따라옴)에서 campR 안. 벗어나면 0이 되지 않고 초당 campDrop씩 줄어듦
+  // 가구 점프: climbFrom초부터, climbStep초마다 배열의 다음 값. gap=오르는 간격, wig=위에서 씰룩, lock=뛰기 직전 그림자가 멈추는 시간
+  climbFrom:90,climbStep:30,climbNear:230,climbCamp:4,climbGap:[20,17,14,12,10],climbWig:[1,.9,.8,.7,.6],climbLock:[.32,.3,.28,.26,.24],climbFall:[.34,.33,.32,.31,.3],climbReach:330,climbR:62,perchT:2.4,
   // 30초마다 1단계씩: 추격·소리 쫓기 속도, 들리는 거리, 반응 시간, 작은 소리도 듣는 정도
   stepSec:30,stepChase:10,stepSearch:22,stepHear:40,stepReact:.1,stepNoise:.08,topSpeed:255,topHear:760,
   // 활동: 돌아다니는 속도, 두리번 시간, 가구 둘레를 확인하러 가는 간격(초)
@@ -522,6 +525,9 @@ const OBST=[
   {k:'bed',x:40,y:150,w:200,h:175},{k:'desk',x:885,y:165,w:235,h:48},{k:'plant',x:455,y:185,w:56,h:36},
   {k:'shelf',x:400,y:350,w:210,h:46},{k:'box',x:745,y:420,w:120,h:46},{k:'tower',x:140,y:520,w:120,h:46},
   {k:'house',x:965,y:520,w:130,h:60},{k:'plant',x:560,y:575,w:56,h:36},{k:'basket',x:690,y:215,w:74,h:40}];
+// 올라갈 수 있는 가구: 앉는 자리(가운데에서 떨어진 거리)와 높이(px)
+const PERCH={bed:[0,25,56],desk:[66,0,62],shelf:[0,0,95],box:[0,0,53],tower:[0,0,172],house:[0,0,116]};
+const gap=(r,q)=>hypot(max(r.x-q.x,0,q.x-r.x-r.w),max(r.y-q.y,0,q.y-r.y-r.h));
 const inRect=(x,y,r,m=0)=>x>r.x-m&&x<r.x+r.w+m&&y>r.y-m&&y<r.y+r.h+m;
 function segHit(x1,y1,x2,y2,r){ // 선분이 사각형과 만나는 위치 0~1, 없으면 2
   let a=0,b=1;const dx=x2-x1,dy=y2-y1;
@@ -531,7 +537,9 @@ function segHit(x1,y1,x2,y2,r){ // 선분이 사각형과 만나는 위치 0~1, 
 }
 const ray=(x1,y1,x2,y2)=>OBST.reduce((m,r)=>min(m,segHit(x1,y1,x2,y2,r)),2);
 const sees=(a,b)=>ray(a.x,a.y,b.x,b.y)>1;
-const ok=(x,y,m)=>x>CFG.left&&x<CFG.right&&y>CFG.top&&y<CFG.bottom&&!OBST.some(r=>inRect(x,y,r,m));
+// 책상과 위쪽 벽 사이 틈: 언니만 들어가고 나나는 못 들어가던 곳이라 막는다
+const BLOCK=OBST.map(r=>r.k==='desk'?{...r,y:CFG.top-20,h:r.y+r.h-CFG.top+20}:r);
+const ok=(x,y,m)=>x>CFG.left&&x<CFG.right&&y>CFG.top&&y<CFG.bottom&&!BLOCK.some(r=>inRect(x,y,r,m));
 // 길찾기
 const S=20,GW=CFG.W/S,GH=CFG.H/S,NM=17,free=[];
 for(let j=0;j<GH;j++)for(let i=0;i<GW;i++)free.push(ok(i*S+S/2,j*S+S/2,NM));
@@ -557,8 +565,8 @@ const SPOTS=[[320,200],[330,420],[80,420],[80,650],[340,640],[500,480],[650,330]
 function NanaGame(rand=Math.random){
   const g={cfg:CFG,obst:OBST,time:0,phase:'play',ev:[],chanceUsed:false,
     p:{x:1000,y:640,dir:-1,face:[-1,0],act:'idle',stamina:1,tired:false,noise:0,treats:1,throwT:0,walkN:0},
-    n:{x:320,y:210,fa:0,dir:1,st:'look',t:0,dur:2.2,seen:0,visible:false,target:null,path:[],rep:0,anim:'look'},
-    treats:[],thrown:null,treatIn:CFG.treatFirst,level:0,bellMin:0,bellAt:0,checkIn:0,camp:{x:1000,y:640,t:0},pat:null};
+    n:{x:320,y:210,fa:0,dir:1,st:'look',t:0,dur:2.2,seen:0,visible:false,target:null,path:[],rep:0,anim:'look',h:0,on:null},
+    treats:[],thrown:null,treatIn:CFG.treatFirst,level:0,bellMin:0,bellAt:0,checkIn:0,climbIn:0,mark:null,camp:{x:1000,y:640,t:0},pat:null};
   const {p,n}=g,emit=(k,d)=>g.ev.push({k,...d});
   const lv=()=>g.time;
   g.view=()=>min(CFG.viewMax,CFG.view0+lv()*CFG.viewUp);
@@ -575,6 +583,7 @@ function NanaGame(rand=Math.random){
   g.lookT=s=>s*max(.4,1-g.level*CFG.stepLook);
   g.checkGap=()=>max(CFG.checkMin,CFG.checkEvery-(g.level-1)*CFG.stepCheck);
   g.walkR=()=>g.time<CFG.walkFrom?0:min(CFG.walkMax,CFG.walkHear+floor(g.time/60-1)*CFG.walkUp);
+  const cl=k=>CFG[k][max(0,min(CFG[k].length-1,floor((g.time-CFG.climbFrom)/CFG.climbStep)))];
   const nextBell=m=>{g.bellMin=m;g.bellAt=max(m*60+CFG.bellFrom+rand()*(CFG.bellTo-CFG.bellFrom),g.time+8)};
   nextBell(0);
   const set=(st,dur=0)=>{n.st=st;n.t=0;n.dur=dur;n.rep=0};
@@ -591,6 +600,16 @@ function NanaGame(rand=Math.random){
     c=[...c.slice(k),...c.slice(0,k)];if(c.length>2&&rand()<.45)c=[c[0],c[1],c[0],c[c.length-1]];
     n.tour=c;goTo('check',n.tour.shift());g.checkIn=g.checkGap();emit('check');return true;
   }
+  // 언니와 가장 가까운 가구로 가서 뛰어오른다
+  function climb(why){
+    if(g.time<CFG.climbFrom||g.climbIn>0)return false;
+    const r=OBST.filter(o=>PERCH[o.k]&&gap(o,p)<CFG.climbNear).sort((a,b)=>gap(a,p)-gap(b,p))[0];if(!r)return false;
+    const q=mid(cell({x:max(r.x,min(r.x+r.w,n.x)),y:max(r.y,min(r.y+r.h,n.y))}));if(gap(r,q)>70||!path(n,q).length&&hypot(q.x-n.x,q.y-n.y)>40)return false;
+    n.on=r;g.climbIn=5;goTo('climb',q);emit('climb',{why});return true;
+  }
+  const hop=(q,h,st,dur)=>{n.from={x:n.x,y:n.y,h:n.h};n.to={x:q.x,y:q.y,h};set(st,dur)};
+  const getDown=next=>{g.mark=null;n.next=next;hop(mid(cell(n)),0,'down',.32)};
+  const fly=arc=>{const k=min(1,n.t/n.dur),e=k*k*(3-2*k);n.x=n.from.x+(n.to.x-n.from.x)*k;n.y=n.from.y+(n.to.y-n.from.y)*k;n.h=n.from.h+(n.to.h-n.from.h)*e+sin(k*PI)*arc;if(k>=1)n.h=n.to.h;return k>=1};
   function wander(){
     if(g.level>0&&g.checkIn<=0&&check())return;
     const near=SPOTS.filter(s=>hypot(s.x-p.x,s.y-p.y)<300),pool=rand()<min(.75,.35+lv()*.004)&&near.length?near:SPOTS;
@@ -606,7 +625,7 @@ function NanaGame(rand=Math.random){
     }
     return !n.path.length;
   }
-  const canSee=()=>{const d=dP();if(d>g.view()||!sees(n,p))return false;if(d<CFG.near)return true;
+  const canSee=()=>{const d=dP();if(d>g.view()||!n.h&&!sees(n,p))return false;if(d<CFG.near)return true;
     const df=atan2(p.y-n.y,p.x-n.x)-n.fa;return abs(atan2(sin(df),cos(df)))<g.half()};
   function movePlayer(dt,i){
     let dx=(i.right?1:0)-(i.left?1:0),dy=(i.down?1:0)-(i.up?1:0);if(!dx&&!dy&&(i.mx||i.my)){dx=i.mx;dy=i.my}const m=hypot(dx,dy);
@@ -633,7 +652,7 @@ function NanaGame(rand=Math.random){
     if(w&&w.land&&n.st!=='eat'){w.life-=dt;if(w.life<=0)g.thrown=null}
   }
   const lookFor=s=>set('look',g.lookT(s));
-  const calm=()=>['wander','look','search','hear','chase','sniff','check'].includes(n.st);
+  const calm=()=>['wander','look','search','hear','chase','sniff','check','climb'].includes(n.st);
   function caught(){
     p.act='scared';g.caughtN=(g.caughtN||0)+1;emit('caught');
     g.phase='caught';g.pt=0;
@@ -642,25 +661,36 @@ function NanaGame(rand=Math.random){
     n.t+=dt;n.visible=false;
     const w=g.thrown;
     if(w&&w.land&&calm()&&hypot(w.x-n.x,w.y-n.y)<620){goTo('treat',w);emit('smell')}
-    g.checkIn-=dt;
+    g.checkIn-=dt;if(!n.on)g.climbIn-=dt;
+    if(w&&w.land&&(n.st==='perch'||n.st==='aim')&&hypot(w.x-n.x,w.y-n.y)<620)getDown('look');
     if(g.time>=g.bellAt&&calm()){nextBell(g.bellMin+1);set('hide',4);n.seen=0;emit('bell')}
     if(calm()){
       const vis=canSee();n.visible=vis;
       n.seen=vis?min(1,n.seen+dt/(dP()<130?.15:.38)):max(0,n.seen-dt*.7);
       if(vis&&n.seen>=1&&n.st!=='chase'){goTo('chase',p);emit('spot')}
-      else if(n.st!=='chase'&&n.st!=='hear'&&((p.noise>max(.2,.5-g.level*CFG.stepNoise)&&dP()<g.hearR())||(p.walkN&&dP()<g.walkR()))){
+      else if(n.st!=='chase'&&n.st!=='hear'&&n.st!=='climb'&&((p.noise>max(.2,.5-g.level*CFG.stepNoise)&&dP()<g.hearR())||(p.walkN&&dP()<g.walkR()))){
         // 30초 이후에는 이미 소리를 쫓는 중이면 멈추지 않고 방향만 고친다
-        if(g.level>0&&n.st==='search')n.target={x:p.x,y:p.y};else{goTo('hear',p);face(atan2(p.y-n.y,p.x-n.x));emit('hear')}}
+        if(climb('hear')){}else if(g.level>0&&n.st==='search')n.target={x:p.x,y:p.y};else{goTo('hear',p);face(atan2(p.y-n.y,p.x-n.x));emit('hear')}}
+      else if(g.camp.t>CFG.climbCamp&&['wander','look','check','search'].includes(n.st)&&climb('camp'))g.camp.t=0;
       else if(g.camp.t>CFG.campTime&&['wander','look','check'].includes(n.st)){g.camp.t=0;goTo('sniff',p);emit('sniff')}
     }
+    if(n.on&&!['climb','up','perch','aim','leap','down'].includes(n.st))n.on=null;
     switch(n.st){
+      case'climb':n.anim='sneak';if(n.t>7)lookFor(.6);else if(follow(g.searchV()+20,dt)){const r=n.on,o=PERCH[r.k];if(gap(r,n)>75){lookFor(.6);break}g.climbIn=cl('climbGap');hop({x:r.x+r.w/2+o[0],y:r.y+r.h/2+o[1]},o[2],'up',.42);emit('up')}break;
+      case'up':n.anim='pounce';if(fly(35)){n.seen=0;set('perch',CFG.perchT);emit('perch')}break;
+      case'perch':{n.anim='look';const a=atan2(p.y-n.y,p.x-n.x),df=a-n.fa;face(n.fa+atan2(sin(df),cos(df))*min(1,dt*6));n.visible=canSee();
+        if(n.t>.45&&n.visible&&dP()<CFG.climbReach){g.mark={x:p.x,y:p.y,r:CFG.climbR,lock:false};set('aim',cl('climbWig'));emit('wiggle')}
+        else if(n.t>n.dur)getDown(n.visible?'chase':'look');break}
+      case'aim':{n.anim='wiggle';n.visible=true;const m=g.mark;if(!m.lock){const d=max(1,dP()),k=min(1,(CFG.climbReach+40)/d);m.x=n.x+(p.x-n.x)*k;m.y=n.y+(p.y-n.y)*k;if(n.t>n.dur-cl('climbLock')){m.lock=true;emit('lock')}}
+        face(atan2(m.y-n.y,m.x-n.x));if(n.t>n.dur){n.high=true;hop(m,0,'leap',cl('climbFall'));emit('leap')}break}
+      case'down':n.anim='pounce';if(fly(20)){n.on=null;if(n.next==='chase'){goTo('chase',p);n.lost=0}else lookFor(.7)}break;
       case'look':n.anim='look';n.fa+=cos(n.t*2.4)*dt*2.2;if(n.t>n.dur)wander();break;
       case'wander':n.anim='sneak';if((g.level>0&&g.checkIn<=0&&check()))break;if(follow(g.wanderV(),dt))lookFor(1.2+rand()*1.1);break;
       case'check':n.anim='sneak';if(follow(g.wanderV()+15,dt)){if(n.tour.length){n.target=n.tour.shift();n.rep=0}else lookFor(1)}break;
       case'hear':n.anim='hear';if(n.t>g.reactT())goTo('search',n.target);break;
       case'search':case'sniff':n.anim='sneak';if(follow(g.searchV(),dt))lookFor(1.7);break;
       case'chase':
-        n.anim='sneak';if(n.visible){n.target={x:p.x,y:p.y};n.lost=0}else n.lost=(n.lost||0)+dt;
+        n.anim='sneak';if(n.visible){n.target={x:p.x,y:p.y};n.lost=0}else{n.lost=(n.lost||0)+dt;if(n.lost>.5&&climb('chase')){n.lost=0;break}} // 모서리로 숨으면 가구 위로
         if(n.visible&&dP()<g.wiggleAt()){set('wiggle',max(CFG.wiggleMin,CFG.wiggle0-lv()*.004));emit('wiggle');break}
         if(follow(g.chaseV(),dt)&&!n.visible){n.seen=0;lookFor(1.6);emit('lost')}break;
       case'wiggle':
@@ -668,8 +698,8 @@ function NanaGame(rand=Math.random){
         if(!sees(n,p)||dP()>g.leapR()+35){goTo('chase',p);n.lost=0}
         else if(n.t>n.dur){const d=dP(),k=min(1,g.leapR()/max(1,d));let q={x:n.x+(p.x-n.x)*k,y:n.y+(p.y-n.y)*k};
           n.from={x:n.x,y:n.y};n.to=q;set('leap',g.leapT());emit('leap')}break;
-      case'leap':{n.anim='pounce';const k=min(1,n.t/n.dur);n.x=n.from.x+(n.to.x-n.from.x)*k;n.y=n.from.y+(n.to.y-n.from.y)*k;
-        if(k>=1){if(dP()<CFG.catchR)return caught();const c=mid(cell(n));if(!ok(n.x,n.y,NM-4)){n.x=c.x;n.y=c.y}n.seen=0;set('dazed',1.1);emit('miss')}break}
+      case'leap':{n.anim='pounce';let done;if(n.high)done=fly(45);else{const k=min(1,n.t/n.dur);n.x=n.from.x+(n.to.x-n.from.x)*k;n.y=n.from.y+(n.to.y-n.from.y)*k;done=k>=1}
+        if(done){const R=n.high?CFG.climbR:CFG.catchR;n.high=false;n.on=null;n.h=0;g.mark=null;if(dP()<R)return caught();const c=mid(cell(n));if(!ok(n.x,n.y,NM-4)){n.x=c.x;n.y=c.y}n.seen=0;set('dazed',1.1);emit('miss')}break}
       case'dazed':n.anim='look';if(n.t>n.dur){n.seen=.4;goTo('search',p)}break;
       case'treat':n.anim='sneak';if(!g.thrown){set('look',1);break}if(follow(CFG.treatSpeed,dt)){set('eat',2.8);emit('eat')}break;
       case'eat':n.anim='eat';if(n.t>n.dur){g.thrown=null;n.seen=0;set('look',1.2)}break;
@@ -681,7 +711,8 @@ function NanaGame(rand=Math.random){
   g.step=(dt,i={})=>{
     if(g.phase==='play'){
       g.time+=dt;const k=floor(g.time/CFG.stepSec);if(k>g.level){g.level=k;emit('level',{n:k})}movePlayer(dt,i);
-      const c=g.camp;if(hypot(p.x-c.x,p.y-c.y)>CFG.campR){c.x=p.x;c.y=p.y;c.t=0}else c.t+=dt;
+      const c=g.camp,far=hypot(p.x-c.x,p.y-c.y)>CFG.campR;c.t=max(0,c.t+(far?-CFG.campDrop:1)*dt);
+      if(far&&!c.t){c.x=p.x;c.y=p.y}else{const f=min(1,CFG.campFollow*dt);c.x+=(p.x-c.x)*f;c.y+=(p.y-c.y)*f}
       items(dt);nana(dt);
     }else{
       g.pt+=dt;
@@ -694,7 +725,7 @@ function NanaGame(rand=Math.random){
   g.sees=sees;g.ray=ray;
   return g;
 }
-NanaGame.ok=ok;NanaGame.path=path;NanaGame.SPOTS=SPOTS;NanaGame.sees=sees;
+NanaGame.PERCH=PERCH;NanaGame.ok=ok;NanaGame.path=path;NanaGame.SPOTS=SPOTS;NanaGame.sees=sees;
 root.NanaGame=NanaGame;if(typeof module!=='undefined')module.exports=NanaGame;
 })(typeof window!=='undefined'?window:globalThis);
 </script>
@@ -737,6 +768,8 @@ function fade(dt){const pts=[U,N].flatMap(a=>[V(a.pos.x,.35+a.lift,a.pos.z),V(a.
 const flatMat=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide}),RAYS=48;
 const cone=(()=>{const q=new THREE.BufferGeometry(),ix=[];q.setAttribute('position',new THREE.BufferAttribute(new Float32Array((RAYS+2)*3),3));for(let i=1;i<=RAYS;i++)ix.push(0,i,i+1);q.setIndex(ix);const m=new THREE.Mesh(q,flatMat('#ffb81f',.5));m.frustumCulled=false;m.position.y=.045;m.renderOrder=1;st.sc.add(m);return m})();
 const ring=(()=>{const m=new THREE.Mesh(new THREE.RingGeometry(.93,1,48),flatMat('#e05a4c',.6));m.rotation.x=-Math.PI/2;m.position.y=.06;m.renderOrder=2;st.sc.add(m);return m})();
+// 가구 위에서 덮칠 자리: 따라다니다가 뛰기 직전에 멈추고 빨개진다
+const mark=(()=>{const o=new THREE.Group(),a=new THREE.Mesh(new THREE.CircleGeometry(1,40),flatMat('#4a4048',.38)),b=new THREE.Mesh(new THREE.RingGeometry(.9,1,40),flatMat('#4a4048',.9));o.add(a,b);o.rotation.x=-Math.PI/2;o.position.y=.055;a.renderOrder=3;b.renderOrder=4;o.visible=false;o.paint=c=>{a.material.color.set(c);b.material.color.set(c)};st.sc.add(o);return o})();
 const treats=[],thrown=fish();thrown.scale.setScalar(1.45);st.sc.add(thrown);
 
 // ── 효과음
@@ -748,10 +781,10 @@ function tone(f,d,o={}){
   a.connect(q).connect(ac.destination);a.start(t);a.stop(t+d+.02);
 }
 const meow=(b=700)=>{tone(b,.13,{to:b*1.5,type:'triangle',v:.13});tone(b*1.5,.26,{to:b*.8,type:'triangle',v:.13,at:.12})};
-const SND={level:()=>[440,554,740].forEach((f,i)=>tone(f,.13,{type:'triangle',at:i*.1})),spot:()=>tone(520,.16,{to:900,type:'square',v:.05}),hear:()=>tone(660,.1,{to:820}),wiggle:()=>[0,.1,.2,.3].forEach((a,i)=>tone(i%2?300:360,.07,{type:'triangle',at:a})),leap:()=>tone(300,.3,{to:900,type:'triangle'}),
+const SND={level:()=>[440,554,740].forEach((f,i)=>tone(f,.13,{type:'triangle',at:i*.1})),spot:()=>tone(520,.16,{to:900,type:'square',v:.05}),hear:()=>tone(660,.1,{to:820}),wiggle:()=>[0,.1,.2,.3].forEach((a,i)=>tone(i%2?300:360,.07,{type:'triangle',at:a})),leap:()=>tone(300,.3,{to:900,type:'triangle'}),up:()=>tone(260,.26,{to:760,type:'triangle'}),lock:()=>tone(980,.09,{type:'square',v:.06}),
   miss:()=>tone(240,.2,{to:120,type:'triangle'}),caught:()=>meow(820),pat:()=>{tone(210,.07,{to:90,type:'square',v:.1});tone(600+(g?g.pat.hits*22:0),.06,{v:.06})},patOk:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,{at:i*.09})),patFail:()=>meow(420),
   bell:()=>{tone(784,.5,{v:.16});tone(622,.7,{v:.16,at:.38})},pick:()=>{tone(700,.08);tone(1050,.12,{at:.07})},throw:()=>tone(420,.2,{to:760}),eat:()=>[0,.22,.44,.66].forEach(a=>tone(190,.07,{type:'square',v:.05,at:a})),best:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.24,{at:i*.11}))};
-const MSG={hear:'나나가 소리를 들었어요!',spot:'들켰다! 뛰어서 가구 뒤로!',bell:'띵동! 나나가 놀라서 숨었어요',smell:'나나가 가자미 냄새를 맡았어요',sniff:'킁킁… 한곳에 너무 오래 있었어요',lost:'나나가 언니를 놓쳤어요',resume:'골골골~ 지금 도망가요!',miss:'휴, 피했다!'};
+const MSG={hear:'나나가 소리를 들었어요!',spot:'들켰다! 뛰어서 가구 뒤로!',bell:'띵동! 나나가 놀라서 숨었어요',smell:'나나가 가자미 냄새를 맡았어요',sniff:'킁킁… 한곳에 너무 오래 있었어요',lost:'나나가 언니를 놓쳤어요',perch:'나나가 위에 있어! 그림자에서 벗어나요',resume:'골골골~ 지금 도망가요!',miss:'휴, 피했다!'};
 
 // ── 진행
 let g=null,mode='title',keys={},clock=0,msgT=0,best=store.get(),lastDraw=0,shown='';
@@ -815,8 +848,8 @@ function scene(){ // 잡힌 뒤 가까운 화면
 }
 function endScene(){spot=V(wx(440),0,wz(490));U.turn=N.turn=false;U.reach=null;const w=shown==='rec';put(U,spot.x-.5,spot.z,.35,w?'cheer':'sad');put(N,spot.x+.5,spot.z,w?-.3:.05,w?'roll':'idle');fresh=false;if(w&&Math.random()<.04)st.love(N.pos.clone().setY(.8))}
 // ── 놀이 화면
-const MOOD={look:'idle',wander:'sneak',check:'sneak',search:'sneak',sniff:'sneak',treat:'sneak',chase:'run',hear:'hear',wiggle:'wiggle',leap:'leap',dazed:'dazed',eat:'eat',hide:'hide',roll:'roll'};
-const TAG={chase:['찾았다!','hot'],wiggle:['씰룩씰룩','hot'],leap:['왁!','hot'],search:['어디지?',''],hear:['무슨 소리지?',''],sniff:['킁킁',''],check:['여기 있나?',''],treat:['가자미!','fish'],eat:['냠냠','fish'],dazed:['어라?',''],roll:['골골골~','love'],hide:['무서워…','']};
+const MOOD={look:'idle',wander:'sneak',check:'sneak',search:'sneak',sniff:'sneak',treat:'sneak',chase:'run',hear:'hear',wiggle:'wiggle',leap:'leap',dazed:'dazed',eat:'eat',hide:'hide',roll:'roll',climb:'run',up:'leap',perch:'idle',aim:'wiggle',down:'leap'};
+const TAG={chase:['찾았다!','hot'],wiggle:['씰룩씰룩','hot'],leap:['왁!','hot'],search:['어디지?',''],hear:['무슨 소리지?',''],sniff:['킁킁',''],check:['여기 있나?',''],treat:['가자미!','fish'],eat:['냠냠','fish'],dazed:['어라?',''],roll:['골골골~','love'],hide:['무서워…',''],climb:['올라가 볼까?',''],up:['폴짝!','hot'],perch:['어디 있나~','hot'],aim:['씰룩씰룩','hot']};
 function drawField(dt){
   const {p,n}=g,face=(c,s)=>Math.atan2(c,s);
   if(fresh){fresh=false;U.reach=null;U.lift=N.lift=0;U.place(wx(p.x),wz(p.y),face(...p.face));N.place(wx(n.x),wz(n.y),face(Math.cos(n.fa),Math.sin(n.fa)));camIn=true}
@@ -824,10 +857,11 @@ function drawField(dt){
   U.face=face(...p.face);U.look*=.9;U.mood=p.act==='throw'?'throw':p.act==='run'?'run':p.act==='idle'?'idle':'sneak';U.k=1-p.throwT/.45;
   // 나나: 제자리에서 두리번거릴 때는 고개를 먼저 돌리고 몸은 천천히 따라간다
   const a=face(Math.cos(n.fa),Math.sin(n.fa)),df=yawTo(N.face,a);if(n.st==='look'||n.st==='dazed'){if(Math.abs(df)>.95)N.face+=df-Math.sign(df)*.95}else N.face=a;N.look+=(Math.max(-1.1,Math.min(1.1,yawTo(N.yaw,a)))-N.look)*Math.min(1,dt*14);
-  N.mood=MOOD[n.st]||'idle';N.lift=n.st==='leap'?Math.sin(Math.min(1,n.t/n.dur)*Math.PI)*.8:0;
+  N.mood=MOOD[n.st]||'idle';N.floor=['perch','aim'].includes(n.st)?n.h/100:0;N.lift=n.h?n.h/100:n.st==='leap'&&!n.high?Math.sin(Math.min(1,n.t/n.dur)*Math.PI)*.8:0;
+  const mk=g.mark;mark.visible=!!mk;if(mk){mark.position.x=wx(mk.x);mark.position.z=wz(mk.y);mark.scale.setScalar(mk.r/100*(mk.lock?1:1+Math.sin(clock*12)*.05));mark.paint(mk.lock?'#d2503f':'#4a4048')}
   // 시야: 가구에 막힌 곳은 비춰지지 않음
-  const on=['look','wander','hear','search','sniff','check','chase','wiggle'].includes(n.st),W=g.view(),hot=n.st==='chase'||n.st==='wiggle';cone.visible=on;
-  if(on){const q=cone.geometry.attributes.position;q.setXYZ(0,wx(n.x),0,wz(n.y));for(let i=0;i<=RAYS;i++){const b=n.fa+(i/RAYS*2-1)*g.half(),ex=n.x+Math.cos(b)*W,ey=n.y+Math.sin(b)*W;let k=Math.min(1,g.ray(n.x,n.y,ex,ey));if(n.y+(ey-n.y)*k<112)k=(112-n.y)/(ey-n.y);if(n.y+(ey-n.y)*k>738)k=(738-n.y)/(ey-n.y);const X=n.x+(ex-n.x)*k,L=X>1220?(1220-n.x)/(ex-n.x):X<-15?(-15-n.x)/(ex-n.x):k,K=Math.min(k,L);q.setXYZ(i+1,wx(n.x+(ex-n.x)*K),0,wz(n.y+(ey-n.y)*K))}q.needsUpdate=true;cone.material.color.set(hot?'#ef5f50':'#ffb81f');cone.material.opacity=hot?.48:.5}
+  const on=['look','wander','hear','search','sniff','check','chase','wiggle','climb','perch','aim'].includes(n.st),W=g.view(),hot=['chase','wiggle','aim'].includes(n.st),see=(...a)=>n.h?1:g.ray(...a);cone.visible=on;
+  if(on){const q=cone.geometry.attributes.position;q.setXYZ(0,wx(n.x),0,wz(n.y));for(let i=0;i<=RAYS;i++){const b=n.fa+(i/RAYS*2-1)*g.half(),ex=n.x+Math.cos(b)*W,ey=n.y+Math.sin(b)*W;let k=Math.min(1,see(n.x,n.y,ex,ey));if(n.y+(ey-n.y)*k<112)k=(112-n.y)/(ey-n.y);if(n.y+(ey-n.y)*k>738)k=(738-n.y)/(ey-n.y);const X=n.x+(ex-n.x)*k,L=X>1220?(1220-n.x)/(ex-n.x):X<-15?(-15-n.x)/(ex-n.x):k,K=Math.min(k,L);q.setXYZ(i+1,wx(n.x+(ex-n.x)*K),0,wz(n.y+(ey-n.y)*K))}q.needsUpdate=true;cone.material.color.set(hot?'#ef5f50':'#ffb81f');cone.material.opacity=hot?.48:.5}
   // 트릿
   while(treats.length<g.treats.length){const f=fish();f.scale.setScalar(1.45);st.sc.add(f);treats.push(f)}
   treats.forEach((f,i)=>{const q=g.treats[i];f.visible=!!q;if(q){f.position.set(wx(q.x),.22+Math.abs(Math.sin(clock*3+q.x))*.08,wz(q.y));f.rotation.y=clock}});
@@ -835,11 +869,11 @@ function drawField(dt){
   // 소리 물결
   let rr=0,o=0;if(p.noise>.25){const q=(clock*120)%80;rr=.35+q/100;o=.75-q/115}else if(p.walkN){const q=(clock*46)%34;rr=(.2+q/100)*(.8+p.walkN);o=.65-q/60}ring.visible=o>0;if(o>0){ring.position.x=wx(p.x);ring.position.z=wz(p.y);ring.scale.set(rr,rr,1);ring.material.opacity=o}
 }
-function drawTags(){const n=g.n,T=TAG[n.st],top=N.headTop().add(V(0,.1,0)),[x,y]=st.toScreen(top),r=$('stage').getBoundingClientRect(),b=$('cv').getBoundingClientRect(),hot=['chase','wiggle','leap'].includes(n.st),left=x<8,right=x>st.W-8;
+function drawTags(){const n=g.n,T=TAG[n.st],top=N.headTop().add(V(0,.1,0)),[x,y]=st.toScreen(top),r=$('stage').getBoundingClientRect(),b=$('cv').getBoundingClientRect(),hot=['chase','wiggle','leap','up','perch','aim'].includes(n.st),left=x<8,right=x>st.W-8;
   if(left||right)st.tag('edge',left?'◀ 나나':'나나 ▶',[left?50:st.W-50,Math.max(r.top-b.top+70,Math.min(r.bottom-b.top-30,y+30))],'edge'+(hot?' hot':''));
   else if(T)st.tag('nana',`<div class="say ${T[1]}">${T[0]}</div>`,top,'up');
   else if(n.seen>.05)st.tag('nana',`<div class="gauge"><i style="width:${Math.round(n.seen*100)}%"></i></div>`,top,'up')}
-function hideField(){cone.visible=ring.visible=thrown.visible=false;treats.forEach(f=>f.visible=false)}
+function hideField(){cone.visible=ring.visible=thrown.visible=mark.visible=false;N.floor=0;treats.forEach(f=>f.visible=false)}
 // ── 카메라: 넓은 화면은 방 전체, 좁은 화면은 언니를 따라 옆으로
 let camIn=true;const rectOf=e=>{const r=e.getBoundingClientRect();return{left:r.left+4,top:r.top+4,width:Math.max(60,r.width-8),height:Math.max(60,r.height-8)}};
 function camera(dt){const v=$('view');let s,rate=5;
@@ -852,14 +886,14 @@ function hud(){
   const {p,n}=g;$('time').textContent=fmt(g.time);$('best').textContent=fmt(best);
   $('noise').style.transform=`scaleX(${Math.max(p.noise,p.walkN)})`;$('stam').style.transform=`scaleX(${p.stamina})`;$('stam').classList.toggle('tired',p.tired);
   if(p.treats!==fishN){fishN=p.treats;$('fish').innerHTML=`<svg viewBox="-36 -21 94 42">${FISH}</svg>`.repeat(fishN)||'트릿 없음';$('bFish').classList.toggle('none',!fishN)}
-  const hot=['chase','wiggle','leap'].includes(n.st),s=hot?['들켰어요!','bad']:n.visible?['보여요!','warn']:['안 보여요','safe'];
+  const hot=['chase','wiggle','leap','aim'].includes(n.st),s=hot?['들켰어요!','bad']:n.visible?['보여요!','warn']:['안 보여요','safe'];
   $('state').textContent=s[0];$('state').className=s[1];
 }
 function frame(dt){
   clock+=dt;if(mode==='pause'){camera(dt);return}
   if(mode==='play'){
     g.step(dt,keys);keys.throw=false;
-    for(const e of g.ev){SND[e.k]&&SND[e.k]();MSG[e.k]&&say(MSG[e.k]);if(e.k==='level')say(e.n===1?'나나가 가구 둘레를 살피기 시작했어요! (2단계)':e.n===2?'이제 걸을 때도 작은 소리가 나요! (3단계)':`${e.n%2?'나나가 더 빠르고 예민해졌어요!':'걷는 소리가 커지고, 나나가 더 멀리 빠르게 덮쳐요!'} (${e.n+1}단계)`)}g.ev.length=0;
+    for(const e of g.ev){SND[e.k]&&SND[e.k]();MSG[e.k]&&say(MSG[e.k]);if(e.k==='level')say(e.n===1?'나나가 가구 둘레를 살피기 시작했어요! (2단계)':e.n===2?'이제 걸을 때도 작은 소리가 나요! (3단계)':e.n===3?'나나가 가구 위로 뛰어올라 덮쳐요! (4단계)':`${e.n%2?'나나가 더 빠르고 예민해졌어요!':'걷는 소리가 커지고, 나나가 더 멀리 빠르게 덮쳐요!'} (${e.n+1}단계)`)}g.ev.length=0;
     if(g.phase==='over')finish();
   }
   if(msgT>0&&(msgT-=dt)<=0)$('msg').classList.remove('on');
